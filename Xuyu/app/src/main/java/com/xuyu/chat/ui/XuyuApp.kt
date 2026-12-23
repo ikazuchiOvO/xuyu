@@ -31,13 +31,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xuyu.chat.ui.components.AppIcons
+import com.xuyu.chat.ui.components.AppLogo
 import com.xuyu.chat.ui.components.TemplateHostView
 import com.xuyu.chat.ui.screens.ApiEditScreen
 import com.xuyu.chat.ui.screens.ApiProfilesScreen
@@ -95,19 +95,7 @@ fun XuyuRoot(vm: AppViewModel) {
 private fun LoadingBrand() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(AppIcons.Sparkle, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
-            }
+            AppLogo(modifier = Modifier.size(72.dp), cornerRadius = 24.dp)
             Spacer(Modifier.height(16.dp))
             Text("絮语", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))

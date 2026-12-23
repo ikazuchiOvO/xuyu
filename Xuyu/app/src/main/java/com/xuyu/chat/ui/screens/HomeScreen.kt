@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +66,7 @@ import com.xuyu.chat.ui.AppState
 import com.xuyu.chat.ui.AppViewModel
 import com.xuyu.chat.ui.Route
 import com.xuyu.chat.ui.components.AppIcons
+import com.xuyu.chat.ui.components.AppLogo
 import com.xuyu.chat.ui.components.CharacterAvatar
 import com.xuyu.chat.ui.components.ConfirmDialog
 import com.xuyu.chat.ui.components.EmptyState
@@ -99,19 +99,7 @@ fun HomeScreen(vm: AppViewModel, state: AppState) {
             item {
                 Column(Modifier.statusBarsPadding().padding(top = 14.dp, bottom = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.Sparkle, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                        }
+                        AppLogo(modifier = Modifier.size(42.dp), cornerRadius = 14.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("絮语", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)

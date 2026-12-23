@@ -125,6 +125,16 @@ private val avatarGradients = listOf(
 )
 
 @Composable
+fun AppLogo(modifier: Modifier = Modifier, cornerRadius: Dp = 14.dp) {
+    Image(
+        painter = painterResource(R.drawable.app_logo),
+        contentDescription = "絮语",
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius))
+    )
+}
+
+@Composable
 fun CharacterAvatar(character: Character?, size: Dp = 44.dp, modifier: Modifier = Modifier) {
     val name = character?.name?.takeIf { it.isNotBlank() } ?: "?"
     val path = character?.avatarFile

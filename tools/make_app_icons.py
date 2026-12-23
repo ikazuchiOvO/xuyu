@@ -39,4 +39,9 @@ for dpi, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 1
     round_icon.paste(icon, (0, 0), mask)
     round_icon.save(out_dir / "ic_launcher_round.png", optimize=True)
 
+# In-app header/loading logo (drawable-nodpi).
+logo_dir = RES / "drawable-nodpi"
+logo_dir.mkdir(parents=True, exist_ok=True)
+src.resize((512, 512), Image.LANCZOS).save(logo_dir / "app_logo.png", optimize=True)
+
 print("icons generated")
