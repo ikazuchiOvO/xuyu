@@ -1,0 +1,20 @@
+# Android / Gradle
+Xuyu/.gradle/
+Xuyu/.kotlin/
+Xuyu/build/
+Xuyu/app/build/
+Xuyu/local.properties
+Xuyu/.idea/
+*.iml
+
+# Signing & secrets
+*.jks
+*.keystore
+keystore/
+local.properties
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
