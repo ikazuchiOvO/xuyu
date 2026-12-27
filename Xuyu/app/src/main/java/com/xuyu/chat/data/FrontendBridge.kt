@@ -265,14 +265,27 @@ object FrontendBridge {
             append("button,input,select,textarea{font-family:inherit}\n")
             append("a{color:var(--xuyu-primary)}\n")
         }
-        val html = StringBuilder(contentHtml.length + shim.length + bootJson.length + 1500)
+        // Appended after the message HTML so preset <style> blocks cannot override these layout
+        // guarantees with later !important rules. Message HTML is rendered like SillyTavern's
+        // inline message DOM: full-width, auto-height, no page-level scroll box.
+        val layoutCss = buildString {
+            append("html,body{display:block!important;position:static!important;float:none!important;")
+            append("width:100%!important;max-width:100%!important;min-width:0!important;")
+            append("height:auto!important;min-height:0!important;max-height:none!important;")
+            append("overflow:visible!important;margin:0!important;padding:0!important;background:transparent!important;}")
+            append("body *{max-width:100%!important;}")
+            append("body{overflow-wrap:break-word;}")
+        }
+        val html = StringBuilder(contentHtml.length + shim.length + bootJson.length + 2500)
         html.append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">")
         html.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">")
         html.append("<style id=\"__xuyu_theme__\">").append(css).append("</style>")
         html.append("<script>window.parent=window;window.top=window;</script>")
         html.append("<script>window.__XUYU_BOOT__=").append(escapeForScript(bootJson)).append(";</script>")
         html.append("<script>").append(shim).append("</script>")
-        html.append("</head><body>").append(contentHtml).append("</body></html>")
+        html.append("</head><body>").append(contentHtml)
+        html.append("<style id=\"__xuyu_layout__\">").append(layoutCss).append("</style>")
+        html.append("</body></html>")
         return html.toString()
     }
 

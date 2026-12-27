@@ -4,9 +4,17 @@
 
 - 应用名：絮语（Xuyu）
 - 包名：`com.xuyu.chat`（debug 版为 `com.xuyu.chat.debug`，可与正式版共存）
-- 版本：1.2.9（versionCode 12）
+- 版本：1.2.10（versionCode 13）
 - 系统要求：Android 8.0 及以上（minSdk 26），targetSdk 35
 - 技术栈：Kotlin 2.0.21 + Jetpack Compose（Material 3）+ OkHttp 4.12，无 Room / Hilt / Navigation / Coil 等重型依赖
+
+## 1.2.10 更新内容
+
+- **修复预设格式化 HTML 被挤在带内部滚动条的小框里、默认像被折叠的问题**：此前 WebView 把 JS 返回的 CSS 像素高度又除以了一次屏幕密度（导致容器只有内容高度的约 1/3），并且高度上限被硬编码为 640dp，超出部分只能在 WebView 内部上下滑动；同时 WebView 会拦截竖向手势。现在按 `width=device-width` 下 1 CSS px = 1dp 正确换算，移除 640dp 限制（仅保留 16000dp 安全上限），WebView 高度随内容完整展开，不再有内部滚动条。
+- **让消息 HTML 像酒馆一样融入正文流**：关闭 WebView 自身滚动，并允许外层聊天列表接管竖向滑动；长回复里的状态栏、`Date Summary` 等 HTML 片段与普通 Markdown 正文一样整条展开，直接滑动整个对话即可阅读，不再需要在单独的小框里滑动。
+- **修复窄屏下预设 HTML 横向被裁切、文字显示不全**：在消息 HTML 页面尾部注入布局保护样式，并增加自适应脚本，自动把超宽的固定宽度块、表格、`nowrap` 行与不换行长文本约束到手机宽度内并按需换行，无需横向滑动即可看全内容；同时防止预设里的 `body/html` 样式把页面重新变成固定高度或内部滚动容器。
+- **Markdown 文本块自动换行**：代码块不再横向滚动，长行在屏幕宽度内自动折行；表格也改为按屏幕宽度比例分配列宽并自动换行，不需要左右拖动查看。
+- 现有 101 个 JVM 单元测试保持通过（新增前端页面布局回归用例后共 102 个）。
 
 ## 1.2.9 更新内容
 
@@ -242,11 +250,11 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 | 参数 | 默认值 | 覆盖用环境变量 |
 | --- | --- | --- |
 | keystore 路径 | `../keystore/xuyu-release.jks` | `XUYU_KEYSTORE` |
-| storePassword | 无，需通过环境变量提供 | `XUYU_STORE_PASSWORD` |
+| storePassword | `（本地默认，不在仓库保存）` | `XUYU_STORE_PASSWORD` |
 | keyAlias | `xuyu` | `XUYU_KEY_ALIAS` |
-| keyPassword | 无，需通过环境变量提供 | `XUYU_KEY_PASSWORD` |
+| keyPassword | `（本地默认，不在仓库保存）` | `XUYU_KEY_PASSWORD` |
 
-本地构建时请通过环境变量提供 keystore 路径与密码，不要将 keystore 或密码提交到仓库。**如果计划上架应用商店或长期维护，请自行生成新的 keystore 并妥善保管**；仓库不包含 keystore。若找不到 keystore，release 构建会产出未签名 APK。
+本次交付的正式版 APK 已使用上述本地生成的密钥签名（证书 SHA-256：`06b2891a53dae53f2b5b4d00038937e3e8a0e97a2d504c58a20a5590b922fdad`）。该密钥仅用于本地开发交付，**如果计划上架应用商店或长期维护，请自行生成新的 keystore 并妥善保管**；源码压缩包未包含 keystore。若找不到 keystore，release 构建会产出未签名 APK。
 
 ## 工程结构
 
@@ -295,7 +303,7 @@ Xuyu/
 │       ├── assets/
 │       │   ├── xuyu-shim.js                 # 前端 / 脚本兼容层（TavernHelper 子集）
 │       │   └── xuyu-template.js             # EJS 模板引擎 + 提示词模板内置函数
-│       └── test/java/com/xuyu/chat/         # JVM 单元测试（93 个）
+│       └── test/java/com/xuyu/chat/         # JVM 单元测试（102 个）
 ├── gradle/wrapper/                          # Gradle 8.9 Wrapper
 ├── build.gradle.kts
 ├── settings.gradle.kts

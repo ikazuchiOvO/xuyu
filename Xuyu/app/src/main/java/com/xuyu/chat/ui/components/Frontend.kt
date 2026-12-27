@@ -6,6 +6,8 @@ import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -39,7 +41,8 @@ import kotlin.math.ceil
 
 private const val TAG = "XuyuFrontend"
 private const val BASE_URL = "https://xuyu.local/"
-private const val MAX_FRAMEWORK_HEIGHT_DP = 640
+private const val MIN_FRAMEWORK_HEIGHT_DP = 28
+private const val SAFETY_MAX_FRAMEWORK_HEIGHT_DP = 16000
 
 @Composable
 fun rememberFrontendTheme(): FrontendTheme {
@@ -88,15 +91,30 @@ private class Holder(val context: Context) {
     }
 }
 
+/**
+ * A WebView embedded in a message should behave like normal message HTML (SillyTavern-style):
+ * it grows to fit its content and never traps vertical drags inside an internal scroll box.
+ * Resetting the parent's disallow-intercept flag after each event lets the surrounding chat
+ * list take over vertical scrolling while taps / buttons / horizontal controls still reach the page.
+ */
+private class MessageWebView(context: Context) : WebView(context) {
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(ev)
+        parent?.requestDisallowInterceptTouchEvent(false)
+        return handled
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 private fun buildWebView(holder: Holder, fullHtml: String, hidden: Boolean): WebView {
     val ctx = holder.context
-    val wv = WebView(ctx)
+    val wv: WebView = if (hidden) WebView(ctx) else MessageWebView(ctx)
     wv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (hidden) 1 else ViewGroup.LayoutParams.WRAP_CONTENT)
     wv.setBackgroundColor(AndroidColor.TRANSPARENT)
-    wv.isVerticalScrollBarEnabled = !hidden
+    wv.isVerticalScrollBarEnabled = false
     wv.isHorizontalScrollBarEnabled = false
-    wv.overScrollMode = if (hidden) WebView.OVER_SCROLL_NEVER else WebView.OVER_SCROLL_IF_CONTENT_SCROLLS
+    wv.overScrollMode = View.OVER_SCROLL_NEVER
+    wv.isScrollContainer = false
     wv.settings.apply {
         javaScriptEnabled = true
         domStorageEnabled = true
@@ -115,9 +133,14 @@ private fun buildWebView(holder: Holder, fullHtml: String, hidden: Boolean): Web
     val bridge = HostBridge { msg ->
         when (msg.optString("op")) {
             "resize" -> {
-                val px = msg.optInt("height", 0)
-                if (!hidden && px > 0) {
-                    val dp = ceil(px / holder.density).toInt().coerceIn(28, MAX_FRAMEWORK_HEIGHT_DP)
+                val cssPx = msg.optInt("height", 0)
+                if (!hidden && cssPx > 0) {
+                    // The page uses width=device-width (useWideViewPort=false), so 1 CSS px == 1 dp.
+                    // Dividing by display density here used to shrink every HTML message to a tiny
+                    // internally-scrolling box. Let the WebView grow to its full content height;
+                    // the ceiling is only a safety guard against pathological pages.
+                    val dp = ceil(cssPx.toDouble()).toInt()
+                        .coerceIn(MIN_FRAMEWORK_HEIGHT_DP, SAFETY_MAX_FRAMEWORK_HEIGHT_DP)
                     holder.onHeight?.invoke(dp)
                 }
             }
@@ -205,7 +228,8 @@ private fun pushSnapshot(holder: Holder, snapshotJson: String) {
 
 /**
  * Renders one HTML/CSS/JS frontend embedded in a message (TavernHelper style).
- * Grows with its content up to [MAX_FRAMEWORK_HEIGHT_DP]; taller pages scroll inside the WebView.
+ * Grows with its full content height so message HTML flows inline with the rest of the reply,
+ * like SillyTavern; only pathological pages hit [SAFETY_MAX_FRAMEWORK_HEIGHT_DP].
  */
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 @Composable

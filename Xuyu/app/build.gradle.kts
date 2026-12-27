@@ -12,8 +12,8 @@ android {
         applicationId = "com.xuyu.chat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.2.9"
+        versionCode = 13
+        versionName = "1.2.10"
         vectorDrawables { useSupportLibrary = true }
     }
 

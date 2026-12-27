@@ -1,5 +1,7 @@
 package com.xuyu.chat.core
 
+import com.xuyu.chat.data.FrontendBridge
+import com.xuyu.chat.data.FrontendTheme
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,5 +74,28 @@ class FrontendCompatTest {
         val source = "正文\n<div>没有闭合\n继续 markdown"
         val segs = FrontendSplitter.split(source)
         assertTrue(segs.all { it is RichSegment.Markdown })
+    }
+
+    @Test
+    fun messagePageAppendsInlineLayoutRulesAfterContentStyles() {
+        val theme = FrontendTheme(
+            dark = false,
+            background = "#ffffff",
+            surface = "#f7f5fa",
+            foreground = "#111111",
+            primary = "#6650a4",
+            onPrimary = "#ffffff",
+            outline = "#ccc"
+        )
+        val page = FrontendBridge.pageHtml("<style>body{height:100vh}</style><div class=\"status\">状态</div>", "{}", theme, "")
+        val contentAt = page.indexOf("class=\"status\"")
+        val layoutAt = page.indexOf("__xuyu_layout__")
+        assertTrue(contentAt >= 0)
+        assertTrue(layoutAt > contentAt)
+        val layout = page.substring(layoutAt)
+        assertTrue(layout.contains("height:auto!important"))
+        assertTrue(layout.contains("max-height:none!important"))
+        assertTrue(layout.contains("overflow:visible!important"))
+        assertTrue(layout.contains("body *{max-width:100%!important;}"))
     }
 }

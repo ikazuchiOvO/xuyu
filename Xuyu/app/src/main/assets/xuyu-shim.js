@@ -118,12 +118,86 @@
 
   // ---------------------------------------------------------------- auto height
   var lastHeight = 0;
+  var lastFitWidth = 0;
   var measureTimer = null;
+
+  // Preset display HTML is often authored for a desktop-width SillyTavern message body.
+  // Fit it to the phone width instead of clipping/clipping horizontally: clamp over-wide boxes,
+  // let nowrap rows wrap, and break long unbroken runs when needed.
+  function fitPageWidth(force) {
+    if (MODE !== 'message') return;
+    var b = document.body, h = document.documentElement;
+    if (!b || !h) return;
+    var vw = h.clientWidth || window.innerWidth || 0;
+    if (!vw) return;
+    var docOverflow = b.scrollWidth > vw + 2 || h.scrollWidth > vw + 2;
+    if (!force && vw === lastFitWidth && !docOverflow) return;
+    lastFitWidth = vw;
+    var els;
+    try { els = b.querySelectorAll('*'); } catch (_) { return; }
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var tag = el.tagName ? String(el.tagName).toLowerCase() : '';
+        if (tag === 'script' || tag === 'style' || tag === 'link' || tag === 'meta' || tag === 'br' || tag === 'wbr' || tag === 'title') continue;
+        if (el.closest && el.closest('svg')) continue;
+        var cs;
+        try { cs = window.getComputedStyle(el); } catch (_) { continue; }
+        if (!cs || cs.display === 'none') continue;
+        var rect = el.getBoundingClientRect();
+        var pw = el.parentElement ? el.parentElement.clientWidth : vw;
+        if (!pw || pw <= 0) pw = vw;
+        var tooWide = rect.width > vw + 1.5;
+        var overParent = el !== b && el !== h && rect.width > pw + 1.5;
+        var overflowBox = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2;
+        var nowrap = cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre';
+        var clipped = (cs.overflowX === 'hidden' || cs.overflowX === 'clip') && overflowBox;
+        if (!tooWide && !overParent && !clipped && !(overflowBox && nowrap)) continue;
+        if (tooWide || overParent) {
+          el.style.setProperty('max-width', '100%', 'important');
+          el.style.setProperty('min-width', '0', 'important');
+          if (cs.flexShrink === '0') el.style.setProperty('flex-shrink', '1', 'important');
+        }
+        if ((tooWide || overParent || clipped || overflowBox) && nowrap) {
+          el.style.setProperty('white-space', 'normal', 'important');
+        }
+        if (tooWide || overParent || clipped || (overflowBox && nowrap)) {
+          el.style.setProperty('overflow-wrap', 'anywhere', 'important');
+          el.style.setProperty('word-break', 'break-word', 'important');
+        }
+        changed = true;
+      }
+      if (!changed) break;
+    }
+    // Last resort for direct children that still poke past the viewport.
+    var kids = b.children || [];
+    for (var k = 0; k < kids.length; k++) {
+      var kid = kids[k];
+      if (!kid || !kid.tagName) continue;
+      var kt = String(kid.tagName).toLowerCase();
+      if (kt === 'style' || kt === 'script' || kt === 'link') continue;
+      var kr;
+      try { kr = kid.getBoundingClientRect(); } catch (_) { continue; }
+      if (kr.width > vw + 1.5) {
+        kid.style.setProperty('max-width', '100%', 'important');
+        kid.style.setProperty('min-width', '0', 'important');
+        kid.style.setProperty('overflow-wrap', 'anywhere', 'important');
+        kid.style.setProperty('word-break', 'break-word', 'important');
+      }
+    }
+  }
+
   function measureNow() {
     if (MODE !== 'message') return;
     var b = document.body, h = document.documentElement;
     if (!b) return;
-    var height = Math.ceil(Math.max(b.scrollHeight, b.offsetHeight, h ? h.scrollHeight : 0, h ? h.offsetHeight : 0));
+    fitPageWidth(false);
+    var height = Math.ceil(Math.max(
+      b.scrollHeight, b.offsetHeight, b.getBoundingClientRect ? b.getBoundingClientRect().height : 0,
+      h ? h.scrollHeight : 0, h ? h.offsetHeight : 0,
+      h && h.getBoundingClientRect ? h.getBoundingClientRect().height : 0
+    ));
     if (height > 0 && Math.abs(height - lastHeight) >= 2) {
       lastHeight = height;
       post('resize', { height: height });
@@ -134,13 +208,18 @@
     measureTimer = setTimeout(function () { measureTimer = null; measureNow(); }, 60);
   }
   function startResize() {
+    fitPageWidth(true);
     measureNow();
     if (window.ResizeObserver && document.body) {
       try { new ResizeObserver(scheduleMeasure).observe(document.body); } catch (_) {}
     }
     setInterval(scheduleMeasure, 900);
-    window.addEventListener('load', function () { setTimeout(measureNow, 50); setTimeout(measureNow, 400); });
-    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('load', function () {
+      fitPageWidth(true);
+      setTimeout(measureNow, 50);
+      setTimeout(function () { fitPageWidth(true); measureNow(); }, 400);
+    });
+    window.addEventListener('resize', function () { fitPageWidth(true); scheduleMeasure(); });
   }
 
   // ---------------------------------------------------------------- events

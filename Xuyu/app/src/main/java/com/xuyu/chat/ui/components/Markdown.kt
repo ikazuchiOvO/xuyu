@@ -2,7 +2,6 @@ package com.xuyu.chat.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -271,8 +269,9 @@ private fun MarkdownCode(block: MdBlock.Code, color: Color) {
             fontSize = 13.sp,
             lineHeight = 20.sp,
             color = color,
+            softWrap = true,
             modifier = Modifier
-                .horizontalScroll(rememberScrollState())
+                .fillMaxWidth()
                 .padding(14.dp)
         )
     }
@@ -288,42 +287,46 @@ private fun displayUnits(s: String): Int {
 private fun MarkdownTable(block: MdBlock.Table, color: Color) {
     val headerStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.5.sp, lineHeight = 20.sp, color = color)
     val cellStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 20.sp, color = color.copy(alpha = 0.92f))
-    val columns = block.header.size
-    val widths = remember(block) {
+    val columns = block.header.size.coerceAtLeast(1)
+    // 表格按内容比例分配屏幕宽度并自动换行，不再需要左右拖动查看。
+    val weights = remember(block) {
         List(columns) { col ->
             var units = 0
             val cells = listOf(block.header.getOrElse(col) { "" }) + block.rows.map { it.getOrElse(col) { "" } }
             cells.forEach { cell ->
                 cell.split('\n').forEach { line -> units = maxOf(units, displayUnits(line)) }
             }
-            (units * 6.4f + 26f).coerceIn(84f, 236f).dp
+            units.coerceIn(8, 40).toFloat()
         }
     }
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     Column(
         modifier = Modifier
-            .horizontalScroll(rememberScrollState())
+            .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .border(1.dp, borderColor, RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             block.header.forEachIndexed { i, cell ->
-                Box(Modifier.width(widths[i]).padding(horizontal = 11.dp, vertical = 9.dp)) {
-                    Text(InlineMarkdown(cell, headerStyle, color), style = headerStyle)
+                Box(Modifier.weight(weights.getOrElse(i) { 1f }).padding(horizontal = 9.dp, vertical = 9.dp)) {
+                    Text(InlineMarkdown(cell, headerStyle, color), style = headerStyle, softWrap = true)
                 }
             }
         }
         block.rows.forEachIndexed { r, row ->
             HorizontalDivider(color = borderColor, thickness = 0.6.dp)
             Row(
-                Modifier.background(
-                    if (r % 2 == 1) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f) else Color.Transparent
-                )
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (r % 2 == 1) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f) else Color.Transparent
+                    )
             ) {
-                row.forEachIndexed { i, cell ->
-                    Box(Modifier.width(widths.getOrElse(i) { widths.last() }).padding(horizontal = 11.dp, vertical = 8.dp)) {
-                        Text(InlineMarkdown(cell, cellStyle, cellStyle.color), style = cellStyle)
+                for (i in 0 until columns) {
+                    val cell = row.getOrElse(i) { "" }
+                    Box(Modifier.weight(weights.getOrElse(i) { 1f }).padding(horizontal = 9.dp, vertical = 8.dp)) {
+                        Text(InlineMarkdown(cell, cellStyle, cellStyle.color), style = cellStyle, softWrap = true)
                     }
                 }
             }
