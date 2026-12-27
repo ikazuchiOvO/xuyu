@@ -168,10 +168,12 @@ object PromptBuilder {
         val getvar: (String) -> String? = { name -> vars.resolveChat(name) }
         val getglobalvar: (String) -> String? = { name -> vars.resolveGlobal(name) }
         fun macro(s: String?): String = applyMacros(s.orEmpty(), charName, userName, getvar, getglobalvar).trim()
-        // Card-scoped prompt regexes (destination = prompt, i.e. not markdownOnly).
+        val stData = StPreset.parse(preset?.stPresetJson)
+        // Prompt-scoped regexes: preset scripts first, then character-scoped scripts (matches SillyTavern order).
+        val allRegexScripts = (stData?.regexScripts.orEmpty() + character.regexScripts).distinctBy { it.id }
         fun promptRegex(text: String, source: RegexSource, depth: Int?): String =
-            if (character.regexScripts.isEmpty()) text
-            else RegexEngine.apply(text, character.regexScripts, source, RegexDestination.PROMPT, depth, charName, userName, getvar)
+            if (allRegexScripts.isEmpty()) text
+            else RegexEngine.apply(text, allRegexScripts, source, RegexDestination.PROMPT, depth, charName, userName, getvar)
 
         val mainPrompt = macro(character.systemPrompt).ifBlank {
             macro(settings.systemPrompt)
@@ -240,7 +242,6 @@ object PromptBuilder {
         val extraDepth = mutableListOf<DepthInjection>()
         var includeExamples = true
         var postHistory = macro(character.postHistoryInstructions)
-        val stData = StPreset.parse(preset?.stPresetJson)
 
         if (stData != null && preset != null) {
             // SillyTavern Chat Completion preset: walk prompt_order and expand markers in place.

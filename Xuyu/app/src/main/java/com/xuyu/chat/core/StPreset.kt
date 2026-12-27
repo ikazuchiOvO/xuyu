@@ -1,6 +1,8 @@
 package com.xuyu.chat.core
 
 import com.xuyu.chat.model.ApiProfile
+import com.xuyu.chat.model.CardScript
+import com.xuyu.chat.model.RegexScript
 import org.json.JSONObject
 
 /**
@@ -42,7 +44,11 @@ data class StPresetData(
     val presencePenalty: Double? = null,
     val wiFormat: String = "{0}",
     val personalityFormat: String = "{{personality}}",
-    val scenarioFormat: String = "{{scenario}}"
+    val scenarioFormat: String = "{{scenario}}",
+    /** Preset-scoped regex scripts embedded in `extensions.regex_scripts` (or legacy top-level keys). */
+    val regexScripts: List<RegexScript> = emptyList(),
+    /** Preset-scoped TavernHelper scripts embedded in `extensions.tavern_helper.scripts`. */
+    val scripts: List<CardScript> = emptyList()
 )
 
 object StPreset {
@@ -116,6 +122,7 @@ object StPreset {
         }
 
         val order = resolveOrder(root, prompts)
+        val extensions = parsePresetExtensions(root)
         return StPresetData(
             prompts = prompts,
             order = order,
@@ -127,7 +134,42 @@ object StPreset {
             presencePenalty = optFiniteDouble(root, "presence_penalty"),
             wiFormat = root.optString("wi_format").ifBlank { "{0}" },
             personalityFormat = root.optString("personality_format").ifBlank { "{{personality}}" },
-            scenarioFormat = root.optString("scenario_format").ifBlank { "{{scenario}}" }
+            scenarioFormat = root.optString("scenario_format").ifBlank { "{{scenario}}" },
+            regexScripts = extensions.regexScripts,
+            scripts = extensions.cardScripts
+        )
+    }
+
+    /**
+     * SillyTavern stores preset-scoped regex scripts and TavernHelper scripts in `extensions`.
+     * Some community presets also put those arrays at the root level, so read both and dedupe by id.
+     */
+    private fun parsePresetExtensions(root: JSONObject): CardParser.ParsedExtensions {
+        val containers = mutableListOf<JSONObject>()
+        val extValue = root.opt("extensions")
+        val extObj = when (extValue) {
+            is JSONObject -> extValue
+            is String -> try { JSONObject(extValue) } catch (_: Exception) { null }
+            else -> null
+        }
+        if (extObj != null) containers.add(extObj)
+        val top = JSONObject()
+        for (key in listOf("regex_scripts", "regexScripts", "tavern_helper", "TavernHelper_scripts", "TavernHelper_characterScriptVariables")) {
+            if (root.has(key) && !root.isNull(key)) top.put(key, root.opt(key))
+        }
+        if (top.length() > 0) containers.add(top)
+        if (containers.isEmpty()) return CardParser.ParsedExtensions()
+
+        val regexes = mutableListOf<RegexScript>()
+        val scripts = mutableListOf<CardScript>()
+        for (container in containers) {
+            val parsed = CardParser.parseExtensions(container)
+            regexes.addAll(parsed.regexScripts)
+            scripts.addAll(parsed.cardScripts)
+        }
+        return CardParser.ParsedExtensions(
+            regexScripts = regexes.distinctBy { it.id },
+            cardScripts = scripts.distinctBy { it.id }
         )
     }
 
@@ -209,6 +251,8 @@ object StPreset {
         st.topP?.let { parts.add("top_p ${trimNum(it)}") }
         st.maxTokens?.let { parts.add("max_tokens $it") }
         st.contextWindow?.let { parts.add("上下文 $it") }
+        if (st.regexScripts.isNotEmpty()) parts.add("内置正则 ${st.regexScripts.size} 条")
+        if (st.scripts.isNotEmpty()) parts.add("内置脚本 ${st.scripts.size} 个")
         return parts.joinToString(" · ")
     }
 

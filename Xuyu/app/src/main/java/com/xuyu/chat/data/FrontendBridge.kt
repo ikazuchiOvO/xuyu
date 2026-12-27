@@ -9,6 +9,7 @@ import com.xuyu.chat.model.CardScript
 import com.xuyu.chat.model.Character
 import com.xuyu.chat.model.Chat
 import com.xuyu.chat.model.ChatMessage
+import com.xuyu.chat.model.RegexScript
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -59,7 +60,9 @@ object FrontendBridge {
         character: Character,
         settings: com.xuyu.chat.model.AppSettings,
         currentMessageId: Int? = null,
-        streaming: Boolean = false
+        streaming: Boolean = false,
+        presetName: String = "",
+        regexScripts: List<RegexScript> = emptyList()
     ): JSONObject {
         val charName = character.name.ifBlank { "角色" }
         val userName = settings.userName.ifBlank { "你" }
@@ -111,7 +114,30 @@ object FrontendBridge {
             put("messages", messages)
             put("variables", variables)
             put("streaming", streaming)
+            put("presetName", presetName)
+            put("regexScripts", regexScriptsJson(regexScripts))
             if (currentMessageId != null) put("currentMessageId", currentMessageId)
+        }
+    }
+
+    /** Serializes merged preset + card regexes for TavernHelper.getTavernRegexes() and format helpers. */
+    fun regexScriptsJson(scripts: List<RegexScript>): JSONArray = JSONArray().apply {
+        scripts.forEach { r ->
+            put(JSONObject().apply {
+                put("id", r.id)
+                put("scriptName", r.name)
+                put("findRegex", r.findRegex)
+                put("replaceString", r.replaceString)
+                put("trimStrings", JSONArray(r.trimStrings))
+                put("placement", JSONArray(r.placement))
+                put("disabled", r.disabled)
+                put("markdownOnly", r.markdownOnly)
+                put("promptOnly", r.promptOnly)
+                put("runOnEdit", r.runOnEdit)
+                put("substituteRegex", r.substituteRegex)
+                if (r.minDepth != null) put("minDepth", r.minDepth)
+                if (r.maxDepth != null) put("maxDepth", r.maxDepth)
+            })
         }
     }
 
@@ -191,13 +217,17 @@ object FrontendBridge {
         character: Character,
         scripts: List<CardScript>,
         charAvatar: String? = null,
-        userAvatar: String? = null
+        userAvatar: String? = null,
+        presetName: String = "",
+        regexScripts: List<RegexScript> = emptyList()
     ): String = JSONObject().apply {
         put("mode", "script")
         put("state", state)
         put("characterId", character.id)
         put("character", charDataJson(character))
         put("charFields", charFieldsJson(character))
+        put("presetName", presetName)
+        put("regexScripts", regexScriptsJson(regexScripts))
         put("scripts", JSONArray().apply {
             scripts.forEach { s ->
                 put(JSONObject().apply {

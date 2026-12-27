@@ -86,10 +86,12 @@ import androidx.compose.ui.unit.sp
 import android.webkit.WebView
 import com.xuyu.chat.core.ChoiceOption
 import com.xuyu.chat.core.ChoiceParser
+import com.xuyu.chat.core.DisplayMarkup
 import com.xuyu.chat.core.ExportUtils
 import com.xuyu.chat.core.FrontendSplitter
 import com.xuyu.chat.core.MvuEngine
 import com.xuyu.chat.core.ParsedMessage
+import com.xuyu.chat.core.PresetRuntime
 import com.xuyu.chat.core.RegexDestination
 import com.xuyu.chat.core.RegexEngine
 import com.xuyu.chat.core.RegexSource
@@ -159,31 +161,44 @@ fun ChatScreen(vm: AppViewModel, state: AppState, chatId: String) {
     val listState = rememberLazyListState()
     val draft = state.drafts[chatId].orEmpty()
 
-    // ---------- card plugin environment (regex / HTML frontends / TavernHelper scripts) ----------
-    val enabledScripts = remember(character.cardScripts) { character.cardScripts.filter { it.enabled && it.content.isNotBlank() } }
+    // ---------- preset + card plugin environment (regex / HTML frontends / TavernHelper scripts) ----------
+    val mergedRegexScripts = remember(activePreset?.stPresetJson, character.regexScripts) {
+        PresetRuntime.regexScripts(activePreset, character)
+    }
+    val mergedScripts = remember(activePreset?.stPresetJson, character.cardScripts) {
+        PresetRuntime.scripts(activePreset, character)
+    }
+    val enabledScripts = remember(mergedScripts) { mergedScripts.filter { it.enabled && it.content.isNotBlank() } }
     val showScriptHost = state.settings.autoRunCardScripts && enabledScripts.isNotEmpty()
     var scriptRunKey by remember(chatId) { mutableIntStateOf(0) }
     var scriptWebView by remember(chatId) { mutableStateOf<WebView?>(null) }
     val avatars = remember(character.avatarFile) { Pair(avatarDataUri(character.avatarFile), null) }
     val frontendSnapshot = remember(
         chat.messages, chat.variablesJson, chat.characterVarsJson, chat.scriptVarsJson,
-        state.settings.globalVariablesJson, state.settings.userName, isStreamingThis, chatId
+        state.settings.globalVariablesJson, state.settings.userName, isStreamingThis, chatId,
+        activePreset?.stPresetJson, mergedRegexScripts
     ) {
-        FrontendBridge.buildState(chat, character, state.settings, null, isStreamingThis).toString()
+        FrontendBridge.buildState(
+            chat, character, state.settings, null, isStreamingThis,
+            presetName = activePreset?.name.orEmpty(), regexScripts = mergedRegexScripts
+        ).toString()
     }
     val frontendOnOp: (JSONObject, (Boolean, String) -> Unit) -> Unit = { msg, reply ->
         val result = vm.handleFrontendOp(chatId, msg)
         reply(result.first, result.second)
     }
     val frontendEnv = MessageFrontend(
-        regexScripts = character.regexScripts,
+        regexScripts = mergedRegexScripts,
         charName = character.name,
         userName = state.settings.userName,
         snapshotJson = frontendSnapshot,
         allowExternal = state.settings.allowExternalFrontend,
         buildBoot = { index ->
             FrontendBridge.messageBootJson(
-                FrontendBridge.buildState(chat, character, state.settings, index, isStreamingThis),
+                FrontendBridge.buildState(
+                    chat, character, state.settings, index, isStreamingThis,
+                    presetName = activePreset?.name.orEmpty(), regexScripts = mergedRegexScripts
+                ),
                 character, index, avatars.first, avatars.second
             ).toString()
         },
@@ -193,8 +208,10 @@ fun ChatScreen(vm: AppViewModel, state: AppState, chatId: String) {
         templateOutputs = state.templateOutputs,
         requestTemplate = { key, floor, text, role, name -> vm.requestTemplateRender(chatId, key, floor, text, role, name) }
     )
-    val scriptsKey = remember(enabledScripts, scriptRunKey, chatId) {
-        chatId + ":" + scriptRunKey + ":" + enabledScripts.joinToString("|") { it.id + ":" + it.content.length + ":" + it.content.hashCode() }
+    val scriptsKey = remember(enabledScripts, scriptRunKey, chatId, activePreset?.id, mergedRegexScripts) {
+        chatId + ":" + scriptRunKey + ":" + activePreset?.id + ":" +
+            mergedRegexScripts.joinToString("|") { it.id + ":" + it.findRegex + ":" + it.replaceString } + ":" +
+            enabledScripts.joinToString("|") { it.id + ":" + it.content.length + ":" + it.content.hashCode() }
     }
 
     LaunchedEffect(messages.size, chatId) {
@@ -384,8 +401,12 @@ fun ChatScreen(vm: AppViewModel, state: AppState, chatId: String) {
                     hostKey = scriptsKey,
                     bootProvider = {
                         FrontendBridge.scriptBootJson(
-                            FrontendBridge.buildState(chat, character, state.settings, null, false),
-                            character, enabledScripts, avatars.first, avatars.second
+                            FrontendBridge.buildState(
+                                chat, character, state.settings, null, false,
+                                presetName = activePreset?.name.orEmpty(), regexScripts = mergedRegexScripts
+                            ),
+                            character, enabledScripts, avatars.first, avatars.second,
+                            presetName = activePreset?.name.orEmpty(), regexScripts = mergedRegexScripts
                         )
                     },
                     snapshotJson = frontendSnapshot,
@@ -934,7 +955,7 @@ private fun MessageItem(
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
                 Text(
-                    text = userText,
+                    text = DisplayMarkup.stripAllTags(userText),
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, lineHeight = 24.sp),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
                 )
@@ -962,11 +983,14 @@ private fun MessageItem(
         }
     }
     val effectiveSource = templated ?: displaySource
+    // Hide custom XML-style wrapper tags (<aftertalk>, <story_scene>, …) just like SillyTavern's HTML DOM,
+    // while keeping real block-level HTML intact for FrontendSplitter.
+    val normalizedSource = remember(effectiveSource) { DisplayMarkup.stripNonHtmlTags(effectiveSource) }
     // Only the newest finished assistant reply turns its trailing option block into tappable cards.
     // Older replies keep the raw Markdown list so the conversation history stays readable.
-    val parsed = remember(effectiveSource, streaming, isLast) {
-        if (isLast && !streaming && effectiveSource.isNotBlank()) ChoiceParser.parse(effectiveSource)
-        else ParsedMessage(effectiveSource, emptyList())
+    val parsed = remember(normalizedSource, streaming, isLast) {
+        if (isLast && !streaming && normalizedSource.isNotBlank()) ChoiceParser.parse(normalizedSource)
+        else ParsedMessage(normalizedSource, emptyList())
     }
     val displayBody = parsed.body
     val displayTail = parsed.tail
@@ -1042,7 +1066,7 @@ private fun MessageItem(
                     content.isNotBlank() -> {
                         if (streaming) {
                             MarkdownText(
-                                markdown = "$content ▍",
+                                markdown = DisplayMarkup.stripAllTags(content) + " ▍",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 baseStyle = MaterialTheme.typography.bodyLarge,
                                 fontSize = 16.sp,
@@ -1054,7 +1078,7 @@ private fun MessageItem(
                                 if (segIndex > 0) Spacer(Modifier.height(8.dp))
                                 when (seg) {
                                     is RichSegment.Markdown -> MarkdownText(
-                                        markdown = seg.text,
+                                        markdown = DisplayMarkup.stripAllTags(seg.text),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         baseStyle = MaterialTheme.typography.bodyLarge,
                                         fontSize = 16.sp,
@@ -1085,7 +1109,7 @@ private fun MessageItem(
                                     if (segIndex > 0) Spacer(Modifier.height(8.dp))
                                     when (seg) {
                                         is RichSegment.Markdown -> MarkdownText(
-                                            markdown = seg.text,
+                                            markdown = DisplayMarkup.stripAllTags(seg.text),
                                             color = MaterialTheme.colorScheme.onSurface,
                                             baseStyle = MaterialTheme.typography.bodyLarge,
                                             fontSize = 16.sp,

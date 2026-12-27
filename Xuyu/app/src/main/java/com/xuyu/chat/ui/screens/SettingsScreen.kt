@@ -204,9 +204,9 @@ fun SettingsScreen(vm: AppViewModel, state: AppState) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("角色卡扩展", style = MaterialTheme.typography.titleMedium)
+                            Text("预设与角色卡扩展", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "兼容类脑社区常见的 HTML 前端与酒馆助手（TavernHelper）脚本",
+                                "自动加载酒馆预设内置正则与酒馆助手（TavernHelper）脚本，兼容 HTML 前端",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -215,10 +215,10 @@ fun SettingsScreen(vm: AppViewModel, state: AppState) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("自动运行角色卡脚本", style = MaterialTheme.typography.titleSmall)
+                            Text("自动运行预设与角色卡脚本", style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                "打开对话时自动执行卡片里已启用的脚本，用于状态栏、行动按钮、变量更新等交互",
+                                "打开对话时自动执行预设与角色卡里已启用的脚本，并应用预设内置显示/提示词正则",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

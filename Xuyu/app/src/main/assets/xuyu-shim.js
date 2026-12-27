@@ -797,6 +797,55 @@
   function getIframeName() { return MODE === 'script' ? 'TH-script-' + getScriptId() : 'TH-message-' + getCurrentMessageId(); }
   function getWorldbook() { return []; }
 
+  function regexSourceCode(source) {
+    if (source === undefined || source === null) return 0;
+    if (typeof source === 'number') return source;
+    var v = String(source).toLowerCase();
+    if (v === 'user_input') return 1;
+    if (v === 'ai_output') return 2;
+    if (v === 'slash_command') return 3;
+    if (v === 'world_info') return 5;
+    if (v === 'reasoning') return 6;
+    return parseInt(v, 10) || 0;
+  }
+  function regexDestinationName(destination) {
+    if (destination === undefined || destination === null) return '';
+    var v = String(destination).toLowerCase();
+    if (v === 'display' || v === '1') return 'display';
+    if (v === 'prompt' || v === '2') return 'prompt';
+    return v;
+  }
+  /** TavernHelper.formatAsTavernRegexedString: apply the active preset/card regex scripts in JS. */
+  function formatAsTavernRegexedString(text, source, destination) {
+    var out = String(text == null ? '' : text);
+    var list = BOOT.regexScripts || [];
+    var src = regexSourceCode(source);
+    var dst = regexDestinationName(destination);
+    for (var i = 0; i < list.length; i++) {
+      var sc = list[i] || {};
+      if (sc.disabled || !sc.findRegex) continue;
+      var placements = Array.isArray(sc.placement) ? sc.placement : [];
+      if (src && placements.length && placements.map(Number).indexOf(src) < 0) continue;
+      if (dst === 'display' && sc.promptOnly) continue;
+      if (dst === 'prompt' && sc.markdownOnly) continue;
+      var pattern = String(sc.findRegex);
+      if (sc.substituteRegex === 1 || sc.substituteRegex === 2) pattern = macroReplace(pattern);
+      var literal = /^\/([\s\S]*)\/([a-z]*)$/i.exec(pattern);
+      var body = literal ? literal[1] : pattern;
+      var flags = literal ? (literal[2] || '') : 'g';
+      try {
+        var re = new RegExp(body, flags);
+        var rep = String(sc.replaceString == null ? '' : sc.replaceString).replace(/\{\{match\}\}/g, '$$&');
+        out = out.replace(re, rep);
+      } catch (_) { continue; }
+      var trims = Array.isArray(sc.trimStrings) ? sc.trimStrings : [];
+      for (var t = 0; t < trims.length; t++) {
+        if (trims[t]) out = out.split(String(trims[t])).join('');
+      }
+    }
+    return out;
+  }
+
   var TavernHelper = {
     getVariables: getVariablesRaw,
     replaceVariables: replaceVariablesRaw,
@@ -838,7 +887,7 @@
     getMessageId: function () { return getCurrentMessageId(); },
     reloadIframe: function () { location.reload(); },
     formatAsDisplayedMessage: function (text) { return macroReplace(String(text == null ? '' : text)); },
-    formatAsTavernRegexedString: function (text) { return String(text == null ? '' : text); },
+    formatAsTavernRegexedString: formatAsTavernRegexedString,
     getScriptId: getScriptId,
     getScriptName: getScriptName,
     getScriptInfo: getScriptInfo,
@@ -848,11 +897,11 @@
     getLorebook: getWorldbook,
     getWorldbookNames: function () { return []; },
     getLorebookNames: function () { return []; },
-    getTavernRegexes: function () { return []; },
+    getTavernRegexes: function () { return clone(BOOT.regexScripts || []); },
     isCharacterTavernRegexesEnabled: function () { return true; },
     getTavernHelperVersion: function () { return '4.11.3 (xuyu)'; },
     getTavernVersion: function () { return '1.12.0 (xuyu)'; },
-    getPresetNames: function () { return []; },
+    getPresetNames: function () { return BOOT.presetName ? [String(BOOT.presetName)] : []; },
     getModelList: function () { return Promise.resolve([]); },
     generate: function () { return Promise.reject(new Error('generate is not supported in this build')); },
     generateRaw: function () { return Promise.reject(new Error('generate is not supported in this build')); },

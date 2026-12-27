@@ -4,9 +4,18 @@
 
 - 应用名：絮语（Xuyu）
 - 包名：`com.xuyu.chat`（debug 版为 `com.xuyu.chat.debug`，可与正式版共存）
-- 版本：1.2.8（versionCode 11）
+- 版本：1.2.9（versionCode 12）
 - 系统要求：Android 8.0 及以上（minSdk 26），targetSdk 35
 - 技术栈：Kotlin 2.0.21 + Jetpack Compose（Material 3）+ OkHttp 4.12，无 Room / Hilt / Navigation / Coil 等重型依赖
+
+## 1.2.9 更新内容
+
+- **预设内置插件现在会自动加载**：导入类脑/SillyTavern Chat Completion 预设后，会解析 `extensions.regex_scripts`（兼容顶层 `regex_scripts`）与 `extensions.tavern_helper.scripts`（兼容顶层脚本数组），无需重新导入旧预设。
+- **预设正则同时作用于显示与提示词**：遵循 `placement`、`markdownOnly` / `promptOnly`、`minDepth` / `maxDepth`、`substituteRegex`、`trimStrings`，并按酒馆顺序先执行预设正则、再执行角色卡作用域正则；预设内的酒馆助手（TavernHelper）脚本会与角色卡脚本一起在隐藏脚本宿主中自动运行。
+- **像酒馆一样隐藏自定义标签**：针对 `<aftertalk>...</aftertalk>`、`<story_scene>...</story_scene>` 等预设输出标签，显示时按酒馆浏览器 DOM 的方式隐藏包装标签、保留内部内容；清理发生在选项解析前，因此标签包裹的正文和 A/B/C 选项都能正常显示为卡片。代码块 / 行内代码中的标签保持原样，由显示正则生成的 `div` / `style` 等前端 HTML 继续交给 WebView 沙箱渲染。
+- **酒馆助手兼容层增强**：新增 `getPresetNames()`、`getTavernRegexes()`、`formatAsTavernRegexedString()` 的预设/角色卡正则支持，脚本宿主启动时可读取当前预设名与合并后的正则列表。
+- 设置页文案更新为「预设与角色卡扩展 / 自动运行预设与角色卡脚本」；预设摘要会显示内置正则与脚本数量。新增 `PresetCompatibilityTest`（8 项），共 **101 个 JVM 单元测试**全部通过。
+- 说明：酒馆原生 JS 运行时能力庞大，当前兼容层已打通预设正则、EJS 提示词模板、酒馆助手脚本、MVU 变量与 HTML 前端常见链路，但无法保证所有第三方酒馆助手 API 都 100% 等价；遇到缺失 API 时会保留原文而不崩溃，可继续按具体插件补齐。
 
 ## 1.2.8 更新内容
 
@@ -97,14 +106,14 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `release/Xuyu-1.2.8-release.apk` | 正式版 APK（约 2.5 MB，R8 压缩 + 资源压缩，已用本地 release 密钥签名，可直接安装升级） |
-| `release/Xuyu-1.2.8-debug.apk` | 调试版 APK（约 11 MB，debug 签名，包名带 `.debug` 后缀） |
-| `release/Xuyu-1.2.8-source.zip` | 完整工程源码（含 Gradle wrapper、单元测试、示例卡片、生成脚本与 README，不含构建缓存与 keystore） |
+| `release/Xuyu-1.2.9-release.apk` | 正式版 APK（约 2.5 MB，R8 压缩 + 资源压缩，已用本地 release 密钥签名，可直接安装升级） |
+| `release/Xuyu-1.2.9-debug.apk` | 调试版 APK（约 11 MB，debug 签名，包名带 `.debug` 后缀） |
+| `release/Xuyu-1.2.9-source.zip` | 完整工程源码（含 Gradle wrapper、单元测试、示例卡片、生成脚本与 README，不含构建缓存与 keystore） |
 | `samples/苏晚.png`、`samples/NOVA.png` | 两张带角色数据的 PNG 角色卡（512×512，嵌入 V2 `chara` 数据），可直接导入尝试 |
 | `tools/make_sample_cards.py` | 生成上述示例角色卡 PNG 的脚本 |
 | `README.md` | 本说明文档 |
 
-> 应用首次启动已内置「苏晚」（旧书店店主）和「NOVA」（轨道站智能）两个原创示例角色，无需导入任何文件即可直接体验。1.0.0 至 1.2.8 使用同一签名密钥，可直接覆盖安装并保留原有数据。
+> 应用首次启动已内置「苏晚」（旧书店店主）和「NOVA」（轨道站智能）两个原创示例角色，无需导入任何文件即可直接体验。1.0.0 至 1.2.9 使用同一签名密钥，可直接覆盖安装并保留原有数据。
 
 ## 功能清单
 
@@ -197,7 +206,7 @@
 
 ## 快速上手
 
-1. 安装 `release/Xuyu-1.2.8-release.apk`（首次安装需在系统设置中允许“安装未知来源应用”；已装 1.0.0 可直接覆盖升级）。
+1. 安装 `release/Xuyu-1.2.9-release.apk`（首次安装需在系统设置中允许“安装未知来源应用”；已装 1.0.0 可直接覆盖升级）。
 2. 打开应用，可以先在首页的示例角色「苏晚」上点「开始对话」体验界面；发送第一条消息时如果还没配置 API，应用会引导你前往新建接口。
 3. 在「设置 → API 接口 → 新建」里选择一个预设（如 DeepSeek、通义千问、Kimi、OpenAI 等），填入 API Key；Ollama / LM Studio 等本地服务不需要 Key，把地址改成本机或局域网地址即可。
 4. 点击「获取模型」拉取模型列表并选择，或手动填写模型名；点「测试连接」确认可用后保存，并设为当前接口。
