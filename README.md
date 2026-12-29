@@ -7,6 +7,7 @@
 - 版本：1.2.10（versionCode 13）
 - 系统要求：Android 8.0 及以上（minSdk 26），targetSdk 35
 - 技术栈：Kotlin 2.0.21 + Jetpack Compose（Material 3）+ OkHttp 4.12，无 Room / Hilt / Navigation / Coil 等重型依赖
+- 开源协议：MIT License（见 [LICENSE](LICENSE)）
 
 ## 1.2.10 更新内容
 
@@ -348,3 +349,7 @@ Xuyu/
 - 角色卡 `extensions` 中仅保留 `regex_scripts` 与 `tavern_helper`（脚本/变量），其他酒馆扩展字段在编辑或重新导出后可能丢失；导出格式为 V2 JSON。
 - 角色卡数据与 API Key 以明文 JSON 保存在应用私有目录（其他应用无法访问），如设备已 root 或做完整备份请注意密钥安全。
 - 仅支持 Android 8.0+；应用内文字目前为简体中文。
+
+## 开源协议
+
+本项目源代码采用 [MIT License](LICENSE) 开源，欢迎学习、修改与分发；转载或发布衍生作品时请保留原作者版权声明与许可声明。应用使用的第三方依赖遵循各自的开源许可协议。
